@@ -1,0 +1,70 @@
+# GitHub Actions workflow para desplegar React + Vite a GitHub Pages
+name: Deploy to GitHub Pages
+
+on:
+  # Ejecutar en push a la rama main
+  push:
+    branches: [ main, master ]
+  
+  # Permitir ejecución manual desde la interfaz de GitHub
+  workflow_dispatch:
+
+# Configurar permisos para GitHub Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Permitir solo una ejecución concurrente por despliegue
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  # Job para construir la aplicación
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+        
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          
+      - name: Instalar dependencias
+        run: npm ci
+        
+      - name: Ejecutar linting
+        run: npm run lint --if-present
+        
+      - name: Ejecutar tests
+        run: npm run test --if-present
+        continue-on-error: true
+        
+      - name: Construir proyecto
+        run: npm run build
+        
+      - name: Configurar Pages
+        uses: actions/configure-pages@v4
+        
+      - name: Subir artefactos
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './dist'
+
+  # Job para desplegar a GitHub Pages
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    
+    steps:
+      - name: Desplegar a GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

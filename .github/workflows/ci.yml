@@ -1,0 +1,52 @@
+# GitHub Actions workflow para CI (Integración Continua)
+name: CI - Build and Test
+
+on:
+  # Ejecutar en push a cualquier rama
+  push:
+    branches: [ "**" ]
+  
+  # Ejecutar en pull requests hacia main/master
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        # Probar en múltiples versiones de Node.js
+        node-version: [18.x, 20.x]
+    
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+        
+      - name: Configurar Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+          
+      - name: Instalar dependencias
+        run: npm ci
+        
+      - name: Ejecutar linting
+        run: npm run lint --if-present
+        
+      - name: Verificar tipos TypeScript
+        run: npx tsc --noEmit
+        
+      - name: Ejecutar tests
+        run: npm run test --if-present
+        
+      - name: Construir proyecto
+        run: npm run build
+        
+      - name: Verificar tamaño del bundle
+        run: |
+          echo "📦 Tamaño del bundle:"
+          du -sh dist/
+          echo "📁 Archivos generados:"
+          ls -la dist/
